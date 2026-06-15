@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Be動詞ドリル（タイマー・音声付き）</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif; background: #f5f5f0; min-height: 100vh; padding: 1rem; }
+  .dw { max-width: 480px; margin: 0 auto; padding: 1rem 0.75rem; }
+  .hint-box { background: #e8f5ef; border-radius: 10px; padding: 0.75rem 1rem; font-size: 13px; color: #0F6E56; margin-bottom: 0.75rem; line-height: 1.6; }
+  .progress-bar { height: 4px; background: #ddd; border-radius: 2px; margin-bottom: 0.75rem; }
+  .progress-fill { height: 4px; background: #1D9E75; border-radius: 2px; transition: width 0.3s; }
+  .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+  .counter { font-size: 13px; color: #666; }
+  .timer-box { display: flex; align-items: center; gap: 6px; font-size: 20px; font-weight: 600; color: #1D9E75; }
+  .timer-box.warn { color: #E24B4A; }
+  .card { background: #fff; border: 1px solid #e0e0e0; border-radius: 12px; padding: 1.25rem; margin-bottom: 0.75rem; }
+  .num-badge { font-size: 12px; color: #999; margin-bottom: 0.4rem; }
+  .base-row { display: flex; align-items: center; gap: 10px; margin-bottom: 1rem; }
+  .base-sentence { font-size: 22px; font-weight: 600; color: #222; flex: 1; }
+  .step-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  .step-item { display: flex; align-items: center; gap: 8px; }
+  .step-hint { font-size: 13px; color: #888; min-width: 110px; }
+  .step-answer { font-size: 16px; font-weight: 500; color: #1D9E75; opacity: 0; transition: opacity 0.3s; flex: 1; }
+  .step-answer.shown { opacity: 1; }
+  .step-answer.question { color: #185FA5; }
+  .btn-row { display: flex; gap: 6px; margin-top: 1.25rem; flex-wrap: wrap; }
+  .btn { flex: 1; min-width: 90px; padding: 11px 8px; border-radius: 8px; border: 1px solid #ccc; background: #fff; color: #333; font-size: 13px; cursor: pointer; }
+  .btn:active { background: #f0f0f0; }
+  .btn-green { background: #1D9E75; border-color: #1D9E75; color: #fff; font-weight: 600; }
+  .btn-green:active { background: #0F6E56; }
+  .btn-blue { background: #185FA5; border-color: #185FA5; color: #fff; font-weight: 600; }
+  .btn-blue:active { background: #0C447C; }
+  .btn-icon { flex: 0; padding: 7px 10px; min-width: unset; font-size: 16px; }
+  .complete-box { text-align: center; padding: 2rem 1rem; background: #fff; border-radius: 12px; }
+  .score-num { font-size: 48px; font-weight: 700; color: #1D9E75; }
+</style>
+</head>
+<body>
+<div class="dw">
+  <h1 style="font-size:15px;color:#444;margin-bottom:0.5rem">A. Be動詞ドリル　Say the sentence out loud!</h1>
+  <div class="hint-box">
+    指示ワードを見て文を声に出して言いましょう。<br>
+    音声ボタンで正解を聞いて確認できます。
+  </div>
+  <div class="header-row">
+    <span class="counter" id="counter">問題 1 / 20</span>
+    <div class="timer-box" id="timer-box">⏱ <span id="timer-disp">5:00</span></div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="prog" style="width:5%"></div></div>
+  <div id="drill-area"></div>
+</div>
+<script>
+const drills=[
+  {n:1,base:"He is fine.",steps:[{h:"(I)",a:"I'm fine."},{h:"(worried)",a:"I'm worried."},{h:"(We)",a:"We are worried."},{h:"(not)",a:"We are not worried."}]},
+  {n:2,base:"He is hungry.",steps:[{h:"(We)",a:"We are hungry."},{h:"(full)",a:"We are full."},{h:"(They)",a:"They are full."},{h:"(not)",a:"They are not full."}]},
+  {n:3,base:"She is sad.",steps:[{h:"(I)",a:"I'm sad."},{h:"(fine)",a:"I'm fine."},{h:"(You)",a:"You are fine."},{h:"(not)",a:"You are not fine."}]},
+  {n:4,base:"You are sleepy.",steps:[{h:"(I)",a:"I'm sleepy."},{h:"(awake)",a:"I'm awake."},{h:"(They)",a:"They are awake."},{h:"(not)",a:"They are not awake."}]},
+  {n:5,base:"She is smart.",steps:[{h:"(I)",a:"I'm smart."},{h:"(free)",a:"I'm free."},{h:"(We)",a:"We are free."},{h:"(not)",a:"We are not free."},{h:"(question) No,",a:"Are we free? No, we're not.",q:true}]},
+  {n:6,base:"He is cold.",steps:[{h:"(I)",a:"I'm cold."},{h:"(warm)",a:"I'm warm."},{h:"(They)",a:"They are warm."},{h:"(not)",a:"They are not warm."}]},
+  {n:7,base:"They are excited.",steps:[{h:"(I)",a:"I'm excited."},{h:"(cool)",a:"I'm cool."},{h:"(She)",a:"She is cool."},{h:"(not)",a:"She is not cool."}]},
+  {n:8,base:"She is cold.",steps:[{h:"(I)",a:"I'm cold."},{h:"(warm)",a:"I'm warm."},{h:"(They)",a:"They are warm."},{h:"(not)",a:"They are not warm."}]},
+  {n:9,base:"You are tall.",steps:[{h:"(she)",a:"She is tall."},{h:"(short)",a:"She is short."},{h:"(We)",a:"We are short."},{h:"(not)",a:"We are not short."}]},
+  {n:10,base:"We are ready.",steps:[{h:"(He)",a:"He is ready."},{h:"(late)",a:"He is late."},{h:"(not)",a:"He is not late."},{h:"(They)",a:"They are not late."}]},
+  {n:11,base:"She is happy.",steps:[{h:"(You)",a:"You are happy."},{h:"(excited)",a:"You are excited."},{h:"(They)",a:"They are excited."},{h:"(not)",a:"They are not excited."}]},
+  {n:12,base:"I am nervous.",steps:[{h:"(We)",a:"We are nervous."},{h:"(relaxed)",a:"We are relaxed."},{h:"(He)",a:"He is relaxed."},{h:"(question) Yes,",a:"Is he relaxed? Yes, he is.",q:true}]},
+  {n:13,base:"She is angry.",steps:[{h:"(I)",a:"I'm angry."},{h:"(calm)",a:"I'm calm."},{h:"(They)",a:"They are calm."},{h:"(not)",a:"They are not calm."}]},
+  {n:14,base:"She is late.",steps:[{h:"(They)",a:"They are late."},{h:"(not)",a:"They are not late."},{h:"(early)",a:"They are not early."},{h:"(I)",a:"I'm not early."},{h:"(question) Yes,",a:"Am I early? Yes, you are.",q:true}]},
+  {n:15,base:"She is worried.",steps:[{h:"(I)",a:"I'm worried."},{h:"(fine)",a:"I'm fine."},{h:"(not)",a:"I'm not fine."},{h:"(They)",a:"They are not fine."}]},
+  {n:16,base:"He is early.",steps:[{h:"(I)",a:"I'm early."},{h:"(late)",a:"I'm late."},{h:"(We)",a:"We are late."},{h:"(not)",a:"We are not late."}]},
+  {n:17,base:"She is friendly.",steps:[{h:"(They)",a:"They are friendly."},{h:"(shy)",a:"They are shy."},{h:"(not)",a:"They are not shy."},{h:"(question) Yes,",a:"Are they shy? Yes, they are.",q:true}]},
+  {n:18,base:"He is quiet.",steps:[{h:"(I)",a:"I'm quiet."},{h:"(noisy)",a:"I'm noisy."},{h:"(We)",a:"We are noisy."},{h:"(not)",a:"We are not noisy."}]},
+  {n:19,base:"We are healthy.",steps:[{h:"(I)",a:"I'm healthy."},{h:"(sick)",a:"I'm sick."},{h:"(not)",a:"I'm not sick."},{h:"(he)",a:"He is not sick."}]},
+  {n:20,base:"We are excited.",steps:[{h:"(I)",a:"I'm excited."},{h:"(calm)",a:"I'm calm."},{h:"(We)",a:"We are calm."},{h:"(question) No,",a:"Are we calm? No, we're not.",q:true}]},
+];
+
+let cur=0,revealed=0,score=0,secs=300,timerID=null;
+
+function fmt(s){return Math.floor(s/60)+':'+(s%60<10?'0':'')+s%60;}
+
+function startTimer(){
+  clearInterval(timerID);
+  timerID=setInterval(()=>{
+    secs--;
+    const td=document.getElementById('timer-disp');
+    const tb=document.getElementById('timer-box');
+    if(!td)return;
+    td.textContent=fmt(secs);
+    if(secs<=30)tb.classList.add('warn');
+    if(secs<=0){clearInterval(timerID);timeUp();}
+  },1000);
+}
+
+function timeUp(){
+  const area=document.getElementById('drill-area');
+  if(!area)return;
+  area.innerHTML=`<div class="complete-box">
+    <div style="font-size:36px;color:#E24B4A;margin-bottom:0.5rem">⏰ 時間切れ！</div>
+    <div class="score-num">${score}<span style="font-size:20px;color:#888"> / ${cur}問</span></div>
+    <p style="color:#666;margin:1rem 0">正解数 ${score}問 / 挑戦数 ${cur}問</p>
+    <div class="btn-row"><button class="btn btn-green" onclick="restart()">もう一度チャレンジ</button></div>
+  </div>`;
+}
+
+function speak(text){
+  if(!window.speechSynthesis)return;
+  window.speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang='en-US';u.rate=0.85;
+  window.speechSynthesis.speak(u);
+}
+
+function speakAll(){
+  if(!window.speechSynthesis)return;
+  window.speechSynthesis.cancel();
+  const d=drills[cur];
+  const texts=[d.base,...d.steps.map(s=>s.a)];
+  let i=0;
+  function next(){
+    if(i>=texts.length)return;
+    const u=new SpeechSynthesisUtterance(texts[i++]);
+    u.lang='en-US';u.rate=0.85;
+    u.onend=()=>setTimeout(next,600);
+    window.speechSynthesis.speak(u);
+  }
+  next();
+}
+
+function render(){
+  const area=document.getElementById('drill-area');
+  if(!area)return;
+  if(cur>=drills.length){
+    clearInterval(timerID);
+    area.innerHTML=`<div class="complete-box">
+      <div style="font-size:20px;margin-bottom:0.5rem">ドリル完了！</div>
+      <div class="score-num">${score}<span style="font-size:20px;color:#888"> / ${drills.length}</span></div>
+      <p style="color:#666;margin:1rem 0">お疲れ様でした！</p>
+      <div class="btn-row"><button class="btn btn-green" onclick="restart()">もう一度チャレンジ</button></div>
+    </div>`;
+    return;
+  }
+  const d=drills[cur];
+  document.getElementById('counter').textContent=`問題 ${cur+1} / ${drills.length}`;
+  document.getElementById('prog').style.width=((cur+1)/drills.length*100)+'%';
+  revealed=0;
+  const stepsHtml=d.steps.map((s,i)=>`
+    <li class="step-item">
+      <span class="step-hint">${s.h}</span>
+      <span class="step-answer${s.q?' question':''}" id="ans-${i}">${s.a}</span>
+      <button class="btn btn-icon" onclick="speak('${s.a.replace(/'/g,"\\'")}')">🔊</button>
+    </li>`).join('');
+  area.innerHTML=`<div class="card">
+    <div class="num-badge">No. ${d.n}</div>
+    <div class="base-row">
+      <div class="base-sentence">${d.base}</div>
+      <button class="btn btn-blue btn-icon" onclick="speak('${d.base.replace(/'/g,"\\'")}')">🔊</button>
+    </div>
+    <ul class="step-list">${stepsHtml}</ul>
+    <div class="btn-row">
+      <button class="btn" onclick="showNext()">答えを見る</button>
+      <button class="btn btn-blue" onclick="speakAll()">🔊 全部聞く</button>
+      <button class="btn btn-green" onclick="nextQ()">正解！次へ →</button>
+    </div>
+  </div>`;
+}
+
+function showNext(){
+  const d=drills[cur];
+  if(revealed<d.steps.length){
+    document.getElementById('ans-'+revealed).classList.add('shown');
+    revealed++;
+  }
+}
+function nextQ(){score++;cur++;render();}
+function restart(){
+  clearInterval(timerID);
+  cur=0;score=0;revealed=0;secs=300;
+  const td=document.getElementById('timer-disp');
+  if(td)td.textContent='5:00';
+  const tb=document.getElementById('timer-box');
+  if(tb)tb.classList.remove('warn');
+  render();
+  startTimer();
+}
+
+render();
+startTimer();
+</script>
+</body>
+</html>
